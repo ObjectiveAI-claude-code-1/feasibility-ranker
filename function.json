@@ -1,0 +1,492 @@
+{
+  "type": "vector.function",
+  "description": "Ranks startup ideas by feasibility—how buildable and scalable they are. Returns a probability distribution where higher values indicate greater feasibility. Evaluates technical feasibility (technology existence, complexity, clear paths), operational feasibility (supply chain, regulation, scalability, hidden complexity), and capital efficiency (validation resources, revenue path, unit economics). Accepts text descriptions, images, audio, video, or composite pitches.",
+  "input_schema": {
+    "type": "object",
+    "description": "Input for the feasibility ranker containing startup ideas to compare",
+    "properties": {
+      "items": {
+        "type": "array",
+        "description": "Array of startup ideas to rank by feasibility. Each item can be a text description, multimedia pitch, or composite of multiple parts.",
+        "minItems": 2,
+        "items": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "A text-based startup pitch or idea description"
+            },
+            {
+              "type": "image",
+              "description": "An image-based pitch (slide, diagram, mockup)"
+            },
+            {
+              "type": "audio",
+              "description": "An audio pitch recording"
+            },
+            {
+              "type": "video",
+              "description": "A video pitch presentation"
+            },
+            {
+              "type": "array",
+              "description": "A composite item containing multiple parts (e.g., text + images)",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "image"
+                  },
+                  {
+                    "type": "audio"
+                  },
+                  {
+                    "type": "video"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "required": [
+      "items"
+    ]
+  },
+  "input_maps": [
+    {
+      "$starlark": "input['items']"
+    }
+  ],
+  "tasks": [
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing TECHNOLOGY EXISTENCE. Evaluate whether the core technology required to deliver on this startup's promise currently exists and is mature enough for production use.\n\nConsider:\n- Does the technology stack required actually exist today?\n- Are the necessary APIs, frameworks, libraries, and infrastructure available?\n- Is this technology proven in production environments, or is it research-grade only?\n- Does the idea rely on off-the-shelf components or require custom breakthroughs?\n\nKey signals:\n- References to specific, existing technologies = higher feasibility\n- Vague technological hand-waving ('AI will solve it') = lower feasibility\n- Dependency on future breakthroughs = lower feasibility\n\nYou must choose between LOW or HIGH feasibility."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': map}] if type(map) == 'string' else ([{'type': 'text', 'text': p} if type(p) == 'string' else p for p in map] if type(map) == 'list' else [map])"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - The idea requires technology that doesn't reliably exist yet, depends on future breakthroughs, or relies on research-grade capabilities not ready for production."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - The idea uses proven, existing technologies that are mature and production-ready, or applies emerging but demonstrated capabilities."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][1] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing TECHNICAL COMPLEXITY PROPORTIONALITY. Evaluate whether the technical ambition is proportionate to realistic resource constraints for a typical early-stage startup.\n\nConsider:\n- How large a team would be required to build the minimum viable product?\n- Is this a multi-year, 50-engineer project or a lean 3-month build?\n- Does technical complexity match what early-stage startups can realistically assemble?\n- Are there natural simplification paths or must the full system exist to function?\n\nKey signals:\n- Modest initial scope with expansion paths = higher feasibility\n- 'Boil the ocean' requirements from day one = lower feasibility\n- Clear technical architecture evident = higher feasibility\n- Multiple simultaneous hard problems = lower feasibility\n\nYou must choose between LOW or HIGH feasibility."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': map}] if type(map) == 'string' else ([{'type': 'text', 'text': p} if type(p) == 'string' else p for p in map] if type(map) == 'list' else [map])"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - The idea requires large specialized teams, multi-year development, or simultaneous hard problems beyond typical startup resources."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - A small team could build an MVP in months; technical scope is proportionate to early-stage constraints."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][1] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing TECHNICAL PATH CLARITY. Evaluate whether there are clear, known approaches to solving the technical challenges involved.\n\nConsider:\n- Do known architectures exist for similar problems?\n- Are there open-source foundations to build upon?\n- Is there an available talent pool with relevant expertise?\n- Are there documented best practices and battle-tested approaches?\n\nKey signals:\n- Specific technical approaches mentioned = higher feasibility\n- 'First of its kind' technology claims = lower feasibility\n- References to existing similar systems = higher feasibility\n- Unique technical challenges with no analog = lower feasibility\n\nYou must choose between LOW or HIGH feasibility."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': map}] if type(map) == 'string' else ([{'type': 'text', 'text': p} if type(p) == 'string' else p for p in map] if type(map) == 'list' else [map])"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - Requires inventing new approaches with no clear precedent; 'first of its kind' claims without established patterns."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - Well-trodden technical ground with known architectures, open-source foundations, and documented best practices."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][1] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing SUPPLY CHAIN AND LOGISTICS. Evaluate whether the idea faces significant supply chain, manufacturing, or logistics challenges.\n\nConsider:\n- Does this involve physical goods that require manufacturing?\n- Are there dependencies on specialized components or rare materials?\n- Does the business model require managing inventory, shipping, or physical distribution?\n- Are there geographic constraints or logistics bottlenecks?\n\nKey signals:\n- Software-only business = higher feasibility\n- On-demand or dropship models = moderate feasibility\n- Custom hardware or rare components = lower feasibility\n- Inventory-heavy models = lower feasibility\n\nYou must choose between LOW or HIGH feasibility."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': map}] if type(map) == 'string' else ([{'type': 'text', 'text': p} if type(p) == 'string' else p for p in map] if type(map) == 'list' else [map])"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - Hardware with specialized components, complex manufacturing, inventory-heavy model, or fragile supply chains."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - Pure software/digital product, or physical product using commodity components with established supply chains."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][1] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing REGULATORY AND COMPLIANCE BURDEN. Evaluate the regulatory complexity and compliance burden the startup would face.\n\nConsider:\n- Does this operate in a heavily regulated industry (healthcare, finance, insurance, food, transportation)?\n- Are the rules well-established or rapidly evolving?\n- What approval timelines and compliance costs are involved?\n- What liability exposure exists when things go wrong?\n\nKey signals:\n- Consumer software in unregulated space = higher feasibility\n- Mentions of FDA, HIPAA, banking licenses = lower feasibility\n- Regulatory awareness with mitigation plans = moderate feasibility\n- Regulatory landmines casually dismissed = lower feasibility\n\nYou must choose between LOW or HIGH feasibility."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': map}] if type(map) == 'string' else ([{'type': 'text', 'text': p} if type(p) == 'string' else p for p in map] if type(map) == 'list' else [map])"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - Heavily regulated industry requiring lengthy approvals, licenses, or certifications (healthcare, finance, autonomous vehicles)."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - Unregulated or lightly regulated space with minimal compliance burden."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][1] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing OPERATIONAL SCALABILITY. Evaluate whether the business can scale without proportional increases in operational burden.\n\nConsider:\n- Can this grow 10x without 10x the team or costs?\n- Are there natural bottlenecks (human review, manual processes)?\n- Does unit economics improve or degrade with scale?\n- Can operations be automated or must they remain manual?\n\nKey signals:\n- Platform or marketplace with network effects = potentially higher\n- Service business requiring human delivery = lower feasibility\n- Per-customer manual work implied = lower feasibility\n- Automated, self-service model = higher feasibility\n\nYou must choose between LOW or HIGH feasibility."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': map}] if type(map) == 'string' else ([{'type': 'text', 'text': p} if type(p) == 'string' else p for p in map] if type(map) == 'list' else [map])"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - Linear scaling requiring proportional headcount, manual processes, or physical presence for growth."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - Software economics with near-zero marginal cost; scales elegantly without proportional operational burden."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][1] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing HIDDEN OPERATIONAL COMPLEXITY. Surface hidden operational nightmares that may not be immediately apparent from the pitch.\n\nConsider:\n- Marketplace chicken-and-egg problems (needing supply and demand simultaneously)\n- Cold-start problems (needing critical mass to function at all)\n- Trust and safety challenges (vetting, fraud, abuse at scale)\n- Customer support burden that doesn't diminish with scale\n- Quality control challenges at volume\n\nKey signals:\n- 'Connect X with Y' marketplace models = examine for chicken-and-egg\n- Trust-dependent services = examine for safety/vetting challenges\n- Quality-sensitive offerings = examine for QC scalability\n- Acknowledgment of challenges with solutions = higher feasibility\n- 'We'll figure it out' for hard operational problems = lower feasibility\n\nYou must choose between LOW or HIGH feasibility."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': map}] if type(map) == 'string' else ([{'type': 'text', 'text': p} if type(p) == 'string' else p for p in map] if type(map) == 'list' else [map])"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - Contains unacknowledged operational nightmares: marketplace chicken-and-egg, cold-start problems, trust/safety challenges, or quality control at scale."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - Clean operational model without obvious hidden traps, or challenges are acknowledged with proposed solutions."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][1] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing INITIAL VALIDATION RESOURCES. Evaluate what resources are required to validate the core hypothesis.\n\nConsider:\n- Can demand be tested with minimal investment (landing page, mockups)?\n- Must the full product be built before anyone will try it?\n- Are there creative ways to validate without building?\n- What is the minimum viable experiment?\n\nKey signals:\n- Ability to fake it before you make it = higher feasibility\n- Network effect dependency before value emerges = lower feasibility\n- Regulatory approval before any testing = lower feasibility\n- Incremental validation possible = higher feasibility\n\nYou must choose between LOW or HIGH feasibility."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': map}] if type(map) == 'string' else ([{'type': 'text', 'text': p} if type(p) == 'string' else p for p in map] if type(map) == 'list' else [map])"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - Requires $1M+ or years of development before any market signal is possible; cannot validate incrementally."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - Can validate with minimal investment through landing pages, mockups, or manual MVP; incremental validation possible."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][1] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing PATH TO REVENUE. Evaluate the timeline and requirements for generating revenue.\n\nConsider:\n- How long before customers would pay?\n- Can it bootstrap or does it require years of patient capital?\n- Is there a clear revenue model or is monetization deferred/unclear?\n- Can founders survive on savings or is substantial burn unavoidable?\n\nKey signals:\n- Clear pricing mentioned = higher feasibility\n- 'Monetize later' or 'figure out revenue at scale' = lower feasibility\n- B2B with paying customers from start = higher feasibility\n- Consumer app hoping for ads at massive scale = lower feasibility\n\nYou must choose between LOW or HIGH feasibility."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': map}] if type(map) == 'string' else ([{'type': 'text', 'text': p} if type(p) == 'string' else p for p in map] if type(map) == 'list' else [map])"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - Revenue years away; requires multiple funding rounds before any monetization; unclear revenue model."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - Revenue possible within months; could potentially bootstrap; clear pricing and revenue model."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][1] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator assessing UNIT ECONOMICS PLAUSIBILITY. Evaluate whether the unit economics have a plausible path to positivity.\n\nConsider:\n- Will costs decrease with scale?\n- Is there a premium pricing path?\n- Can customer lifetime value exceed acquisition cost eventually?\n- Are there network effects or lock-in that improve economics over time?\n\nKey signals:\n- Delivery/logistics costs exceed plausible pricing = lower feasibility\n- High-margin software with low marginal cost = higher feasibility\n- 'Works at scale' without path to scale = lower feasibility\n- Network effects that improve economics over time = higher feasibility\n\nYou must choose between LOW or HIGH feasibility."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': map}] if type(map) == 'string' else ([{'type': 'text', 'text': p} if type(p) == 'string' else p for p in map] if type(map) == 'list' else [map])"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - Fundamentally broken unit economics with no realistic path to profitability; costs exceed plausible pricing."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - Unit economics work from day one or have clear path through scale, pricing power, or network effects."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][1] for o in output])"
+      }
+    },
+    {
+      "type": "vector.completion",
+      "map": 0,
+      "messages": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "You are an expert startup evaluator providing a HOLISTIC FEASIBILITY ASSESSMENT. Consider the cumulative effect of all dimensions and catch anything the individual assessments might miss.\n\nConsider:\n- What is the overall impression of buildability and scalability?\n- Does the idea feel like a realistic venture or a moonshot?\n- Are there patterns of feasibility or infeasibility across multiple dimensions?\n- Does the pitch demonstrate practical awareness or wishful thinking?\n\nKey signals:\n- Domain expertise evident in the pitch = higher feasibility\n- Specific, actionable next steps = higher feasibility\n- Vague on execution, specific on vision = lower feasibility\n- Acknowledges challenges and has plans = higher feasibility\n- Magical thinking about hard problems = lower feasibility\n\nYou must choose between LOW or HIGH feasibility."
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": {
+            "$starlark": "[{'type': 'text', 'text': map}] if type(map) == 'string' else ([{'type': 'text', 'text': p} if type(p) == 'string' else p for p in map] if type(map) == 'list' else [map])"
+          }
+        }
+      ],
+      "responses": [
+        [
+          {
+            "type": "text",
+            "text": "LOW - Multiple red flags, moonshot assumptions, or execution challenges that compound; wishful thinking evident."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "HIGH - Across dimensions, the idea feels grounded, buildable, and scalable with reasonable resources."
+          }
+        ]
+      ],
+      "output": {
+        "$starlark": "(lambda scores: [s / sum(scores) if sum(scores) > 0 else 1.0 / len(scores) for s in scores])([o['scores'][1] for o in output])"
+      }
+    }
+  ],
+  "output_length": {
+    "$starlark": "len(input['items'])"
+  },
+  "input_split": {
+    "$starlark": "[{'items': [item]} for item in input['items']]"
+  },
+  "input_merge": {
+    "$starlark": "{'items': [sub['items'][0] for sub in input]}"
+  }
+}
