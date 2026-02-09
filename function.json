@@ -1,6 +1,6 @@
 {
   "type": "vector.function",
-  "description": "Ranks startup ideas by feasibility—how buildable and scalable they are. Returns a probability distribution where higher values indicate greater feasibility. Evaluates technical feasibility (technology existence, complexity, clear paths), operational feasibility (supply chain, regulation, scalability, hidden complexity), and capital efficiency (validation resources, revenue path, unit economics). Accepts text descriptions, images, audio, video, or composite pitches.",
+  "description": "Ranks startup ideas by feasibility. Returns a probability distribution where higher values indicate greater feasibility. Evaluates technical feasibility, operational feasibility, and capital efficiency across 11 dimensions. Accepts text, images, audio, video, or composite pitches.",
   "input_schema": {
     "type": "object",
     "description": "Input for the feasibility ranker containing startup ideas to compare",
